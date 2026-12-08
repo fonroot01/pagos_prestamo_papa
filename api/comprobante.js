@@ -20,6 +20,25 @@ function errorRespuesta(res, status, message) {
   return res.status(status).json({ error: message });
 }
 
+export async function eliminarComprobante(prestamo, fecha, eliminarArchivo = del) {
+  const comprobante = prestamo.comprobantes[fecha];
+  if (!comprobante || !comprobanteValido(fecha, comprobante)) return null;
+
+  const comprobantes = { ...prestamo.comprobantes };
+  delete comprobantes[fecha];
+  await guardarPrestamo({ ...prestamo, comprobantes });
+
+  let advertencia;
+  try {
+    await eliminarArchivo(comprobante.pathname);
+  } catch (error) {
+    console.error('No se pudo borrar el comprobante eliminado', error);
+    advertencia = 'Se quitó el comprobante de la cuota, pero no se pudo borrar el archivo privado.';
+  }
+
+  return { advertencia };
+}
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('Vary', 'Cookie');
@@ -30,10 +49,10 @@ export default async function handler(req, res) {
   const url = new URL(req.url, 'https://localhost');
   const fecha = url.searchParams.get('fecha');
   if (!fechaOk(fecha)) return errorRespuesta(res, 400, 'Fecha de cuota no válida');
-  if (req.method !== 'GET' && req.method !== 'POST') return res.status(405).end();
+  if (!['GET', 'POST', 'DELETE'].includes(req.method)) return res.status(405).end();
 
-  if (req.method === 'POST' && usuario.role !== 'admin') {
-    return errorRespuesta(res, 403, 'Solo el administrador puede adjuntar comprobantes');
+  if (req.method !== 'GET' && usuario.role !== 'admin') {
+    return errorRespuesta(res, 403, 'Solo el administrador puede modificar comprobantes');
   }
 
   try {
@@ -51,6 +70,14 @@ export default async function handler(req, res) {
       res.setHeader('Content-Disposition', 'inline');
       res.setHeader('X-Content-Type-Options', 'nosniff');
       return Readable.fromWeb(blob.stream).pipe(res);
+    }
+
+    if (req.method === 'DELETE') {
+      const resultado = await eliminarComprobante(prestamo, fecha);
+      if (!resultado) {
+        return errorRespuesta(res, 404, 'No hay comprobante para esta cuota');
+      }
+      return res.status(200).json({ ok: true, ...resultado });
     }
 
     if (!prestamo.pagos[fecha]) {

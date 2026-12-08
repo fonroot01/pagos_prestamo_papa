@@ -46,6 +46,7 @@ input[type=checkbox]{width:22px;height:22px;margin:0;accent-color:var(--ac)}
 .receipt-upload{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;color:var(--mu);font-size:.9rem}
 .receipt-upload input{width:auto;max-width:100%;margin:0;padding:0;border:0;font:inherit}
 .receipt-link{display:block;margin-top:8px;color:var(--ac);overflow-wrap:anywhere}
+.receipt-delete{width:auto;margin:8px 0 0;padding:5px 9px;border:1px solid var(--al);background:transparent;color:var(--al);font-size:.9rem}
 #estado{min-height:1.4em}
 details{margin-top:24px;padding-top:16px;border-top:1px solid var(--ln)}
 details label{font-weight:400}
@@ -117,6 +118,7 @@ async function api(body){
 function llenar(){for(const k of ['monto','cuota','inicio'])$(k).value=s[k]}
 function mostrarAplicacion(perfil,datos){
   usuarioActivo=perfil;s=datos;
+  mostrarError('error','');mostrarError('estado','');mostrarError('login-error','');
   $('login-view').hidden=true;$('app').hidden=false;
   $('quien').textContent=perfil.username;
   $('rol').textContent=perfil.role==='admin'?'Administrador':'Supervisión de pagos';
@@ -147,6 +149,15 @@ function pintar(){
       enlace.rel='noopener';
       enlace.textContent='Ver comprobante: '+comprobante.filename;
       li.append(enlace);
+    }
+    if(comprobante&&usuarioActivo.role==='admin'){
+      const eliminar=document.createElement('button');
+      eliminar.type='button';
+      eliminar.className='receipt-delete';
+      eliminar.textContent='Eliminar comprobante';
+      eliminar.setAttribute('aria-label','Eliminar comprobante de la cuota del '+texto(f));
+      eliminar.onclick=()=>eliminarComprobante(f,comprobante.filename,eliminar);
+      li.append(eliminar);
     }
     if(usuarioActivo.role==='admin'&&pagada){
       const etiqueta=document.createElement('label');
@@ -201,14 +212,58 @@ async function adjuntarComprobante(fecha,archivo,entrada){
       body:JSON.stringify({nombre:archivo.name,contentType:archivo.type,base64:btoa(binario)})
     });
     const resultado=await respuesta.json();
-    if(!respuesta.ok)throw new Error(resultado.error||'No se pudo guardar el archivo');
-    s.comprobantes={...s.comprobantes,[fecha]:resultado.comprobante};
+    if(!respuesta.ok){
+      const error=new Error(resultado.error||'No se pudo guardar el archivo');
+      error.status=respuesta.status;
+      throw error;
+    }
+    if(!s||usuarioActivo?.role!=='admin'){
+      await cargar();
+      return;
+    }
+    s.comprobantes={...(s.comprobantes||{}),[fecha]:resultado.comprobante};
     mostrarError('estado',resultado.advertencia||'Comprobante adjuntado.');
     pintar();
   }catch(error){
+    if(error.status===401||!s||usuarioActivo?.role!=='admin'){
+      await cargar();
+      return;
+    }
     mostrarError('estado','');
     mostrarError('error','No se pudo adjuntar: '+error.message);
   }finally{entrada.value=''}
+}
+async function eliminarComprobante(fecha,nombre,boton){
+  if(!confirm(`¿Eliminar el comprobante "${nombre}" de la cuota del ${texto(fecha)}?`))return;
+  boton.disabled=true;
+  mostrarError('error','');
+  mostrarError('estado','Eliminando comprobante…');
+  try{
+    const respuesta=await fetch('/api/comprobante?fecha='+encodeURIComponent(fecha),{method:'DELETE'});
+    const resultado=await respuesta.json();
+    if(!respuesta.ok){
+      const error=new Error(resultado.error||'No se pudo eliminar el comprobante');
+      error.status=respuesta.status;
+      throw error;
+    }
+    if(!s||usuarioActivo?.role!=='admin'){
+      await cargar();
+      return;
+    }
+    const comprobantes={...(s.comprobantes||{})};
+    delete comprobantes[fecha];
+    s={...s,comprobantes};
+    mostrarError('estado',resultado.advertencia||'Comprobante eliminado.');
+    pintar();
+  }catch(error){
+    if(error.status===401||!s||usuarioActivo?.role!=='admin'){
+      await cargar();
+      return;
+    }
+    mostrarError('estado','');
+    mostrarError('error','No se pudo eliminar: '+error.message);
+    boton.disabled=false;
+  }
 }
 async function enviar(datos){
   try{s=await api(datos);mostrarError('error','')}

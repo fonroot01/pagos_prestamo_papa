@@ -19,7 +19,7 @@ process.env.SUPERVISOR_USER = 'supervisor-test';
 process.env.SUPERVISOR_PASSWORD_HASH = `scrypt$${salt.toString('base64url')}$${hash}`;
 
 const { default: prestamoHandler } = await import('../api/prestamo.js');
-const { default: comprobanteHandler } = await import('../api/comprobante.js');
+const { default: comprobanteHandler, eliminarComprobante } = await import('../api/comprobante.js');
 const almacen = new Map();
 globalThis.fetch = async (_url, options) => {
   const [accion, clave, valor] = JSON.parse(options.body);
@@ -56,7 +56,7 @@ test('receipt files must match an allowed format signature and bounded metadata'
   assert.equal(nombreComprobanteValido('..\\transferencia.pdf'), false);
 });
 
-test('receipt routes enforce login and admin-only uploads', async () => {
+test('receipt routes enforce login and admin-only modifications', async () => {
   almacen.clear();
   const adminLogin = await request(prestamoHandler, 'POST', '/api/prestamo', {
     accion: 'login',
@@ -83,6 +83,15 @@ test('receipt routes enforce login and admin-only uploads', async () => {
   );
   assert.equal(supervisorUpload.statusCode, 403);
 
+  const supervisorDelete = await request(
+    comprobanteHandler,
+    'DELETE',
+    '/api/comprobante?fecha=2027-01-14',
+    {},
+    supervisorCookie
+  );
+  assert.equal(supervisorDelete.statusCode, 403);
+
   const missingReceipt = await request(
     comprobanteHandler,
     'GET',
@@ -91,4 +100,28 @@ test('receipt routes enforce login and admin-only uploads', async () => {
     adminCookie
   );
   assert.equal(missingReceipt.statusCode, 404);
+
+  const receipt = {
+    pathname: 'comprobantes/2027-01-14/123e4567-e89b-42d3-a456-426614174000.pdf',
+    filename: 'transferencia.pdf',
+    contentType: 'application/pdf',
+    size: 12
+  };
+  almacen.set('prestamo', JSON.stringify({
+    monto: 14000000,
+    cuota: 450000,
+    inicio: '2027-01-14',
+    pagos: { '2027-01-14': '2027-01-14' },
+    comprobantes: { '2027-01-14': receipt }
+  }));
+  const prestamo = JSON.parse(almacen.get('prestamo'));
+  const archivosEliminados = [];
+  const deletedReceipt = await eliminarComprobante(prestamo, '2027-01-14', async pathname => {
+    archivosEliminados.push(pathname);
+  });
+  assert.deepEqual(deletedReceipt, { advertencia: undefined });
+  assert.deepEqual(archivosEliminados, [receipt.pathname]);
+  const prestamoActualizado = JSON.parse(almacen.get('prestamo'));
+  assert.deepEqual(prestamoActualizado.comprobantes, {});
+  assert.deepEqual(prestamoActualizado.pagos, { '2027-01-14': '2027-01-14' });
 });
