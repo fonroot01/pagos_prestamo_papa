@@ -128,7 +128,7 @@ function mostrarAplicacion(perfil,datos){
   llenar();pintar();
 }
 function pintar(){
-  let porAsignar=s.monto, abonado=0, meses=0, moraDebe=0, moraPagada=0;
+  let porAsignar=s.monto, abonado=0, cuotasPagadas=0, moraDebe=0, moraPagada=0;
   const h=hoy(); $('lista').innerHTML='';
   for(let i=0;porAsignar>0&&i<600;i++){
     const f=fecha(i), valor=Math.min(s.cuota,porAsignar), llego=f<=h;
@@ -136,9 +136,9 @@ function pintar(){
     const pagoEl=s.pagos[f], pagada=!!pagoEl;
     const dias=(pagoEl||llego)?Math.max(0,Math.round((Date.parse(pagoEl||h)-Date.parse(f))/864e5)):0;
     const mora=dias*MORA;
-    if(pagada){abonado+=valor;meses++;moraPagada+=mora}else if(llego)moraDebe+=mora;
+    if(pagada){abonado+=valor;cuotasPagadas++;moraPagada+=mora}else if(llego)moraDebe+=mora;
     const li=document.createElement('li');
-    li.innerHTML=`<div><input type="checkbox" aria-label="Pagada" ${pagada?'checked':''} ${usuarioActivo.role==='admin'?'':'disabled'}><span>${texto(f)}</span><b>${cop(valor)}</b></div>`+
+    li.innerHTML=`<div><input type="checkbox" aria-label="Pagada" ${pagada?'checked':''} ${usuarioActivo.role==='admin'?'':'disabled'}><span>Cuota ${i+1} · ${texto(f)}</span><b>${cop(valor)}</b></div>`+
       (dias?`<small class="al">${dias} días de atraso, mora ${cop(mora)}${pagada?' (pagada)':''}</small>`:'');
     const comprobante=s.comprobantes?.[f];
     if(comprobante){
@@ -190,7 +190,8 @@ function pintar(){
   }
   $('saldo').textContent=cop(s.monto-abonado);
   $('barra').value=abonado/s.monto;
-  $('resumen').textContent=`Llevo ${meses} ${meses===1?'mes':'meses'} pagados: ${cop(abonado)} de ${cop(s.monto)}. Pago los ${+s.inicio.slice(8)} de cada mes.`;
+  const totalCuotas=Math.ceil(s.monto/s.cuota);
+  $('resumen').textContent=`Llevo ${cuotasPagadas} de ${totalCuotas} ${totalCuotas===1?'cuota':'cuotas'} pagadas: ${cop(abonado)} de ${cop(s.monto)}. Pago los ${+s.inicio.slice(8)} de cada mes.`;
   $('mora').textContent=(moraDebe?`Mora pendiente: ${cop(moraDebe)}. Total que debo: ${cop(s.monto-abonado+moraDebe)}. `:'')+(moraPagada?`Mora ya pagada: ${cop(moraPagada)}.`:'');
 }
 async function adjuntarComprobante(fecha,archivo,entrada){
