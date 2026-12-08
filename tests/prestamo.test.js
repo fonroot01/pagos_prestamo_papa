@@ -100,3 +100,33 @@ test('GET migrates previously recorded late payments', async () => {
   assert.deepEqual(response.body.prestamo.pagos, { [today]: today });
   assert.equal('atrasos' in response.body.prestamo, false);
 });
+
+test('GET moves the first due date to January 2027 if no payments exist', async () => {
+  almacen.clear();
+  almacen.set('prestamo', JSON.stringify({
+    monto: 14000000,
+    cuota: 450000,
+    inicio: '2026-12-14',
+    pagos: {}
+  }));
+  const login = await request('POST', { accion: 'login', usuario: 'admin-test', clave: 'test-password' });
+  const cookie = login.headers['Set-Cookie'].split(';')[0];
+
+  const response = await request('GET', {}, cookie);
+  assert.equal(response.body.prestamo.inicio, '2027-01-14');
+});
+
+test('GET keeps the old due date when a payment is already recorded', async () => {
+  almacen.clear();
+  almacen.set('prestamo', JSON.stringify({
+    monto: 14000000,
+    cuota: 450000,
+    inicio: '2026-12-14',
+    pagos: { '2026-12-14': today }
+  }));
+  const login = await request('POST', { accion: 'login', usuario: 'admin-test', clave: 'test-password' });
+  const cookie = login.headers['Set-Cookie'].split(';')[0];
+
+  const response = await request('GET', {}, cookie);
+  assert.equal(response.body.prestamo.inicio, '2026-12-14');
+});

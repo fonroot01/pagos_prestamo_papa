@@ -5,7 +5,7 @@ const TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TO
 const SESSION_SECRET = process.env.SESSION_SECRET;
 const SESSION_COOKIE = 'prestamo_session';
 const SESSION_SECONDS = 60 * 60 * 8;
-const BASE = { monto: 14000000, cuota: 450000, inicio: '2026-12-14', pagos: {} };
+const BASE = { monto: 14000000, cuota: 450000, inicio: '2027-01-14', pagos: {} };
 
 async function redis(cmd) {
   if (!URL_DB || !TOKEN) throw new Error('Falta configurar la base de datos en Vercel');
@@ -132,7 +132,9 @@ function normalizarPrestamo(guardado) {
     ? datos.pagos
     : pagosAnteriores(datos.atrasos);
   const { atrasos, ...resto } = datos;
-  return { ...BASE, ...resto, pagos };
+  const sinPagos = pagos && typeof pagos === 'object' && !Array.isArray(pagos) && Object.keys(pagos).length === 0;
+  const inicio = resto.inicio === '2026-12-14' && sinPagos ? BASE.inicio : resto.inicio;
+  return { ...BASE, ...resto, inicio, pagos };
 }
 
 function fechasDeCuota(monto, cuota, inicio) {
