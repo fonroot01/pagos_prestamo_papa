@@ -13,7 +13,7 @@ Aplicación para consultar el préstamo y registrar pagos. El supervisor puede v
    - `SUPERVISOR_USER`: nombre de usuario del supervisor (por ejemplo, `almoscor`).
    - `SUPERVISOR_PASSWORD`: contraseña del supervisor. Si la compartiste en un chat, cámbiala por una nueva antes de publicar.
    - `SESSION_SECRET`: secreto aleatorio de al menos 32 caracteres.
-5. Si Vercel no agregó automáticamente las credenciales de Upstash, configura `KV_REST_API_URL` y `KV_REST_API_TOKEN` usando los valores privados de Upstash. No los publiques ni los incluyas en el código.
+5. Si Vercel no agregó automáticamente las credenciales de Upstash, configura `KV_REST_API_URL` y `KV_REST_API_TOKEN` usando los valores privados de Upstash. El prefijo personalizado `UPSTASH_REDIS_REST` también es compatible. No publiques los tokens ni los incluyas en el código.
 6. Selecciona los entornos **Production**, **Preview** y **Development** según corresponda y vuelve a desplegar.
 
 Para generar un secreto de sesión desde PowerShell:
