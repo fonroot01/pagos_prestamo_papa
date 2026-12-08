@@ -28,6 +28,6 @@ Las contraseñas se validan con scrypt; configura únicamente sus hashes, no las
 
 ## Reglas de pago
 
-- Cada cuota se marca pagada automáticamente al llegar su fecha.
-- El administrador puede desmarcar una cuota atrasada. Al marcarla de nuevo, escribe el día real del pago.
+- Las cuotas no se marcan pagadas automáticamente. El administrador marca la casilla después de recibir cada pago e ingresa la fecha real del pago.
+- Cada cuota marcada se guarda en la base de datos y se resta del saldo pendiente. El supervisor solo puede consultar el progreso.
 - La mora es de $5.000 por día de atraso.

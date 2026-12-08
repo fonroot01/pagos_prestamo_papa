@@ -92,6 +92,11 @@ const $=id=>document.getElementById(id), MORA=5000;
 let s, usuarioActivo=null;
 const cop=n=>'$'+n.toLocaleString('es-CO');
 const hoy=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Bogota',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+const fechaValida=f=>{
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(f))return false;
+  const fecha=new Date(f+'T00:00:00Z');
+  return Number.isFinite(fecha.getTime())&&fecha.toISOString().slice(0,10)===f;
+};
 const fecha=i=>{const [a,m,d]=s.inicio.split('-').map(Number);
   return new Date(Date.UTC(a,m-1+i,Math.min(d,new Date(Date.UTC(a,m+i,0)).getUTCDate()))).toISOString().slice(0,10)};
 const texto=f=>new Date(f).toLocaleDateString('es-CO',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
@@ -120,23 +125,27 @@ function pintar(){
   for(let i=0;porAsignar>0&&i<600;i++){
     const f=fecha(i), valor=Math.min(s.cuota,porAsignar), llego=f<=h;
     porAsignar-=valor;
-    const atraso=f in s.atrasos, pagoEl=s.atrasos[f];
-    const pagada=llego&&(!atraso||!!pagoEl);
-    const dias=atraso&&llego?Math.max(0,Math.round((Date.parse(pagoEl||h)-Date.parse(f))/864e5)):0;
+    const pagoEl=s.pagos[f], pagada=!!pagoEl;
+    const dias=(pagoEl||llego)?Math.max(0,Math.round((Date.parse(pagoEl||h)-Date.parse(f))/864e5)):0;
     const mora=dias*MORA;
-    if(pagada){abonado+=valor;meses++;moraPagada+=mora}else moraDebe+=mora;
+    if(pagada){abonado+=valor;meses++;moraPagada+=mora}else if(llego)moraDebe+=mora;
     const li=document.createElement('li');
-    li.innerHTML=`<div><input type="checkbox" aria-label="Pagada" ${pagada?'checked':''} ${usuarioActivo.role==='admin'&&llego?'':'disabled'}><span>${texto(f)}</span><b>${cop(valor)}</b></div>`+
+    li.innerHTML=`<div><input type="checkbox" aria-label="Pagada" ${pagada?'checked':''} ${usuarioActivo.role==='admin'?'':'disabled'}><span>${texto(f)}</span><b>${cop(valor)}</b></div>`+
       (dias?`<small class="al">${dias} días de atraso, mora ${cop(mora)}${pagada?' (pagada)':''}</small>`:'');
     li.querySelector('input').onchange=e=>{
-      const a={...s.atrasos};
-      if(!e.target.checked)a[f]=null;
+      const pagos={...s.pagos};
+      if(!e.target.checked)delete pagos[f];
       else{
         const p=prompt('¿Qué día se pagó? (AAAA-MM-DD)',h);
-        if(!p||!/^\d{4}-\d{2}-\d{2}$/.test(p)||isNaN(Date.parse(p))||p>h)return pintar();
-        if(p<=f)delete a[f];else a[f]=p;
+        if(p===null)return pintar();
+        if(!fechaValida(p)||p>h){
+          mostrarError('error','Ingresa una fecha de pago válida, no futura.');
+          return pintar();
+        }
+        pagos[f]=p;
       }
-      enviar({...s,atrasos:a});
+      e.target.disabled=true;
+      enviar({...s,pagos});
     };
     $('lista').append(li);
   }
@@ -183,7 +192,10 @@ $('salir').onclick=async()=>{
   catch(e){mostrarError('error','No se pudo cerrar la sesión. Intenta de nuevo.');return}
   usuarioActivo=null;s=null;$('app').hidden=true;$('login-view').hidden=false;$('usuario').value='';$('clave').value='';mostrarError('login-error','');
 };
-$('guardar').onclick=()=>enviar({...s,monto:+$('monto').value,cuota:+$('cuota').value,inicio:$('inicio').value,atrasos:$('inicio').value===s.inicio?s.atrasos:{}});
+$('guardar').onclick=()=>{
+  const inicio=$('inicio').value;
+  enviar({...s,monto:+$('monto').value,cuota:+$('cuota').value,inicio,pagos:inicio===s.inicio?s.pagos:{}});
+};
 cargar();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&usuarioActivo)cargar()});
 </script>

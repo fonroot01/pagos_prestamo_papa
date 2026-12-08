@@ -1,1 +1,1 @@
-{"name":"prestamo-papa","private":true,"type":"module"}
+{"name":"prestamo-papa","private":true,"type":"module","scripts":{"test":"node --test"}}

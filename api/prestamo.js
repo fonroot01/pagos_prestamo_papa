@@ -5,7 +5,7 @@ const TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TO
 const SESSION_SECRET = process.env.SESSION_SECRET;
 const SESSION_COOKIE = 'prestamo_session';
 const SESSION_SECONDS = 60 * 60 * 8;
-const BASE = { monto: 14000000, cuota: 450000, inicio: '2026-12-14', atrasos: {} };
+const BASE = { monto: 14000000, cuota: 450000, inicio: '2026-12-14', pagos: {} };
 
 async function redis(cmd) {
   if (!URL_DB || !TOKEN) throw new Error('Falta configurar la base de datos en Vercel');
@@ -104,7 +104,58 @@ function setSessionCookie(req, res, value, maxAge) {
   res.setHeader('Set-Cookie', `${SESSION_COOKIE}=${value}; HttpOnly${secure}; SameSite=Strict; Path=/; Max-Age=${maxAge}`);
 }
 
-const fechaOk = f => /^\d{4}-\d{2}-\d{2}$/.test(f) && !isNaN(Date.parse(f));
+function fechaOk(f) {
+  if (typeof f !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(f)) return false;
+  const [year, month, day] = f.split('-').map(Number);
+  return year >= 1000 && new Date(Date.UTC(year, month - 1, day)).toISOString().slice(0, 10) === f;
+}
+
+function hoyBogota() {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Bogota',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).format(new Date());
+}
+
+function pagosAnteriores(atrasos) {
+  if (!atrasos || typeof atrasos !== 'object' || Array.isArray(atrasos)) return {};
+  return Object.fromEntries(
+    Object.entries(atrasos).filter(([fecha, pago]) => fechaOk(fecha) && fechaOk(pago))
+  );
+}
+
+function normalizarPrestamo(guardado) {
+  const datos = guardado && typeof guardado === 'object' ? guardado : {};
+  const pagos = Object.prototype.hasOwnProperty.call(datos, 'pagos')
+    ? datos.pagos
+    : pagosAnteriores(datos.atrasos);
+  const { atrasos, ...resto } = datos;
+  return { ...BASE, ...resto, pagos };
+}
+
+function fechasDeCuota(monto, cuota, inicio) {
+  const fechas = new Set();
+  const [year, month, day] = inicio.split('-').map(Number);
+  let restante = monto;
+  for (let i = 0; restante > 0 && i < 600; i++) {
+    const mes = month - 1 + i;
+    const ultimoDia = new Date(Date.UTC(year, mes + 1, 0)).getUTCDate();
+    fechas.add(new Date(Date.UTC(year, mes, Math.min(day, ultimoDia))).toISOString().slice(0, 10));
+    restante -= Math.min(cuota, restante);
+  }
+  return fechas;
+}
+
+function pagosValidos(pagos, monto, cuota, inicio) {
+  if (!pagos || typeof pagos !== 'object' || Array.isArray(pagos)) return false;
+  const fechas = fechasDeCuota(monto, cuota, inicio);
+  const hoy = hoyBogota();
+  return Object.entries(pagos).every(([fechaCuota, fechaPago]) =>
+    fechas.has(fechaCuota) && fechaOk(fechaPago) && fechaPago <= hoy
+  );
+}
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -131,17 +182,19 @@ export default async function handler(req, res) {
     const user = leerSesion(req);
     if (!user) return res.status(401).json({ error: 'Inicia sesión' });
 
-    const datos = { ...BASE, ...JSON.parse((await redis(['GET', 'prestamo'])) || '{}') };
+    const datos = normalizarPrestamo(JSON.parse((await redis(['GET', 'prestamo'])) || '{}'));
     if (req.method === 'GET') return res.status(200).json({ prestamo: datos, user });
     if (req.method !== 'POST') return res.status(405).end();
     if (user.role !== 'admin') return res.status(403).json({ error: 'Solo el administrador puede modificar los datos' });
 
-    const { monto, cuota, inicio, atrasos } = body;
-    if (!(monto > 0 && cuota > 0 && monto / cuota <= 600 && fechaOk(inicio)) ||
-        !Object.entries(atrasos || {}).every(([k, v]) => fechaOk(k) && (v === null || fechaOk(v)))) {
+    const { monto, cuota, inicio, pagos } = body;
+    if (!(Number.isSafeInteger(monto) && monto > 0 &&
+          Number.isSafeInteger(cuota) && cuota > 0 &&
+          monto / cuota <= 600 && fechaOk(inicio)) ||
+        !pagosValidos(pagos, monto, cuota, inicio)) {
       return res.status(400).json({ error: 'Datos no válidos' });
     }
-    const nuevo = { monto, cuota, inicio, atrasos: atrasos || {} };
+    const nuevo = { monto, cuota, inicio, pagos };
     await redis(['SET', 'prestamo', JSON.stringify(nuevo)]);
     return res.status(200).json(nuevo);
   } catch (error) {
