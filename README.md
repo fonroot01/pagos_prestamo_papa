@@ -29,6 +29,7 @@ Las contraseñas se validan con scrypt; configura únicamente sus hashes, no las
 
 ## Reglas de pago
 
+- El préstamo es de $13.800.000. Se estiman $150.000 en cargos bancarios, distribuidos entre 31 débitos de $450.000; la aplicación muestra por separado el abono al préstamo y el cargo estimado.
 - La primera cuota vence el 14 de enero de 2027; luego vence el día 14 de cada mes.
 - Las cuotas no se marcan pagadas automáticamente. El administrador marca la casilla después de recibir cada pago e ingresa la fecha real del pago.
 - Cada cuota marcada se guarda en la base de datos y se resta del saldo pendiente. El supervisor solo puede consultar el progreso.

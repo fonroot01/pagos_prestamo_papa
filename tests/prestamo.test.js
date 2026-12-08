@@ -62,6 +62,25 @@ test('admin can record a payment and the API returns the persisted payment', asy
   assert.deepEqual(after.body.prestamo.pagos, payment.pagos);
 });
 
+test('API accepts a payment scheduled after the principal is covered when fees remain', async () => {
+  almacen.clear();
+  const login = await request('POST', { accion: 'login', usuario: 'admin-test', clave: 'test-password' });
+  const cookie = login.headers['Set-Cookie'].split(';')[0];
+  const [year, month, day] = today.split('-').map(Number);
+  const thirdInstallment = new Date(Date.UTC(year, month - 1 + 2, day)).toISOString().slice(0, 10);
+
+  const response = await request('POST', {
+    monto: 900000,
+    cuota: 450000,
+    cargosBancarios: 150000,
+    inicio: today,
+    pagos: { [thirdInstallment]: today }
+  }, cookie);
+
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.body.cargosBancarios, 150000);
+});
+
 test('API rejects payment dates that are future or not scheduled installments', async () => {
   almacen.clear();
   const login = await request('POST', { accion: 'login', usuario: 'admin-test', clave: 'test-password' });
@@ -145,6 +164,7 @@ test('GET migrates the previous loan amount and keeps the monthly installment', 
   const response = await request('GET', {}, cookie);
   assert.equal(response.body.prestamo.monto, 13800000);
   assert.equal(response.body.prestamo.cuota, 450000);
+  assert.equal(response.body.prestamo.cargosBancarios, 150000);
 });
 
 test('ordinary payment updates preserve attached receipt metadata', async () => {
@@ -173,4 +193,5 @@ test('ordinary payment updates preserve attached receipt metadata', async () => 
   }, cookie);
   assert.equal(updated.statusCode, 200);
   assert.deepEqual(updated.body.comprobantes, { [today]: comprobante });
+  assert.equal(updated.body.cargosBancarios, 150000);
 });

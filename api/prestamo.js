@@ -107,15 +107,20 @@ export default async function handler(req, res) {
     if (user.role !== 'admin') return res.status(403).json({ error: 'Solo el administrador puede modificar los datos' });
 
     const { monto, cuota, inicio, pagos } = body;
+    const cargosBancarios = body.cargosBancarios === undefined
+      ? datos.cargosBancarios
+      : body.cargosBancarios;
     const comprobantes = body.comprobantes === undefined ? datos.comprobantes : body.comprobantes;
     if (!(Number.isSafeInteger(monto) && monto > 0 &&
           Number.isSafeInteger(cuota) && cuota > 0 &&
-          monto / cuota <= 600 && fechaOk(inicio)) ||
-        !pagosValidos(pagos, monto, cuota, inicio) ||
-        !comprobantesValidos(comprobantes, monto, cuota, inicio)) {
+          Number.isSafeInteger(cargosBancarios) && cargosBancarios >= 0 &&
+          Number.isSafeInteger(monto + cargosBancarios) &&
+          (monto + cargosBancarios) / cuota <= 600 && fechaOk(inicio)) ||
+        !pagosValidos(pagos, monto, cuota, inicio, cargosBancarios) ||
+        !comprobantesValidos(comprobantes, monto, cuota, inicio, cargosBancarios)) {
       return res.status(400).json({ error: 'Datos no válidos' });
     }
-    const nuevo = { monto, cuota, inicio, pagos, comprobantes };
+    const nuevo = { monto, cuota, cargosBancarios, inicio, pagos, comprobantes };
     await guardarPrestamo(nuevo);
     return res.status(200).json(nuevo);
   } catch (error) {
