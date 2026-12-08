@@ -1,1 +1,1 @@
-{"name":"prestamo-papa","private":true,"type":"module","scripts":{"test":"node --test"}}
+{"name":"prestamo-papa","private":true,"type":"module","scripts":{"test":"node --test"},"dependencies":{"@vercel/blob":"2.4.0"}}

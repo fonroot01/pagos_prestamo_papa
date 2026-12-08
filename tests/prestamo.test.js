@@ -130,3 +130,31 @@ test('GET keeps the old due date when a payment is already recorded', async () =
   const response = await request('GET', {}, cookie);
   assert.equal(response.body.prestamo.inicio, '2026-12-14');
 });
+
+test('ordinary payment updates preserve attached receipt metadata', async () => {
+  almacen.clear();
+  const comprobante = {
+    pathname: `comprobantes/${today}/123e4567-e89b-42d3-a456-426614174000.pdf`,
+    filename: 'transferencia.pdf',
+    contentType: 'application/pdf',
+    size: 1024
+  };
+  almacen.set('prestamo', JSON.stringify({
+    monto: 900000,
+    cuota: 450000,
+    inicio: today,
+    pagos: { [today]: today },
+    comprobantes: { [today]: comprobante }
+  }));
+  const login = await request('POST', { accion: 'login', usuario: 'admin-test', clave: 'test-password' });
+  const cookie = login.headers['Set-Cookie'].split(';')[0];
+
+  const updated = await request('POST', {
+    monto: 900000,
+    cuota: 450000,
+    inicio: today,
+    pagos: { [today]: today }
+  }, cookie);
+  assert.equal(updated.statusCode, 200);
+  assert.deepEqual(updated.body.comprobantes, { [today]: comprobante });
+});

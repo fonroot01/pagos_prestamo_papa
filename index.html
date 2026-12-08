@@ -43,6 +43,10 @@ li b{margin-left:auto}
 small{color:var(--mu)}
 .al{color:var(--al)}
 input[type=checkbox]{width:22px;height:22px;margin:0;accent-color:var(--ac)}
+.receipt-upload{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;color:var(--mu);font-size:.9rem}
+.receipt-upload input{width:auto;max-width:100%;margin:0;padding:0;border:0;font:inherit}
+.receipt-link{display:block;margin-top:8px;color:var(--ac);overflow-wrap:anywhere}
+#estado{min-height:1.4em}
 details{margin-top:24px;padding-top:16px;border-top:1px solid var(--ln)}
 details label{font-weight:400}
 @media(prefers-color-scheme:dark){:root{--bg:#111927;--card:#1a2536;--tx:#e8edf5;--mu:#a9b4c5;--ac:#a9c1e3;--gold:#e0b66f;--ln:#344258;--al:#ff9a9f;--shadow:0 18px 50px #0005;color-scheme:dark}.login-mark{background:#3d3426;color:#f0cb83}.logout{color:var(--tx)}}
@@ -76,7 +80,7 @@ details label{font-weight:400}
     <h1>Seguimiento del préstamo familiar</h1>
     <div id="saldo">…</div>
     <progress id="barra" max="1" value="0" aria-label="Parte pagada"></progress>
-    <p id="resumen"></p><p id="mora" class="al"></p><p id="error" class="al" role="alert"></p>
+    <p id="resumen"></p><p id="mora" class="al"></p><p id="error" class="al" role="alert"></p><p id="estado" aria-live="polite"></p>
     <ul id="lista"></ul>
     <details id="panel" hidden>
       <summary>Administrar préstamo</summary>
@@ -89,6 +93,8 @@ details label{font-weight:400}
 </main>
 <script>
 const $=id=>document.getElementById(id), MORA=5000;
+const MAX_COMPROBANTE_BYTES=3*1024*1024;
+const TIPOS_COMPROBANTE=new Set(['application/pdf','image/jpeg','image/png','image/webp']);
 let s, usuarioActivo=null;
 const cop=n=>'$'+n.toLocaleString('es-CO');
 const hoy=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Bogota',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
@@ -132,6 +138,28 @@ function pintar(){
     const li=document.createElement('li');
     li.innerHTML=`<div><input type="checkbox" aria-label="Pagada" ${pagada?'checked':''} ${usuarioActivo.role==='admin'?'':'disabled'}><span>${texto(f)}</span><b>${cop(valor)}</b></div>`+
       (dias?`<small class="al">${dias} días de atraso, mora ${cop(mora)}${pagada?' (pagada)':''}</small>`:'');
+    const comprobante=s.comprobantes?.[f];
+    if(comprobante){
+      const enlace=document.createElement('a');
+      enlace.className='receipt-link';
+      enlace.href='/api/comprobante?fecha='+encodeURIComponent(f);
+      enlace.target='_blank';
+      enlace.rel='noopener';
+      enlace.textContent='Ver comprobante: '+comprobante.filename;
+      li.append(enlace);
+    }
+    if(usuarioActivo.role==='admin'&&pagada){
+      const etiqueta=document.createElement('label');
+      etiqueta.className='receipt-upload';
+      etiqueta.textContent=comprobante?'Reemplazar comprobante':'Adjuntar comprobante (PDF, JPG, PNG o WebP; máximo 3 MB)';
+      const archivo=document.createElement('input');
+      archivo.type='file';
+      archivo.accept='.pdf,image/jpeg,image/png,image/webp';
+      archivo.setAttribute('aria-label','Seleccionar comprobante de la cuota del '+texto(f));
+      archivo.onchange=()=>{if(archivo.files[0])adjuntarComprobante(f,archivo.files[0],archivo)};
+      etiqueta.append(archivo);
+      li.append(etiqueta);
+    }
     li.querySelector('input').onchange=e=>{
       const pagos={...s.pagos};
       if(!e.target.checked)delete pagos[f];
@@ -153,6 +181,34 @@ function pintar(){
   $('barra').value=abonado/s.monto;
   $('resumen').textContent=`Llevo ${meses} ${meses===1?'mes':'meses'} pagados: ${cop(abonado)} de ${cop(s.monto)}. Pago los ${+s.inicio.slice(8)} de cada mes.`;
   $('mora').textContent=(moraDebe?`Mora pendiente: ${cop(moraDebe)}. Total que debo: ${cop(s.monto-abonado+moraDebe)}. `:'')+(moraPagada?`Mora ya pagada: ${cop(moraPagada)}.`:'');
+}
+async function adjuntarComprobante(fecha,archivo,entrada){
+  if(archivo.size<=0||archivo.size>MAX_COMPROBANTE_BYTES||!TIPOS_COMPROBANTE.has(archivo.type)){
+    mostrarError('error','Elige un PDF, JPG, PNG o WebP de máximo 3 MB.');
+    entrada.value='';
+    return;
+  }
+  entrada.disabled=true;
+  mostrarError('error','');
+  mostrarError('estado','Subiendo comprobante…');
+  try{
+    const bytes=new Uint8Array(await archivo.arrayBuffer());
+    let binario='';
+    for(let i=0;i<bytes.length;i+=0x8000)binario+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
+    const respuesta=await fetch('/api/comprobante?fecha='+encodeURIComponent(fecha),{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({nombre:archivo.name,contentType:archivo.type,base64:btoa(binario)})
+    });
+    const resultado=await respuesta.json();
+    if(!respuesta.ok)throw new Error(resultado.error||'No se pudo guardar el archivo');
+    s.comprobantes={...s.comprobantes,[fecha]:resultado.comprobante};
+    mostrarError('estado',resultado.advertencia||'Comprobante adjuntado.');
+    pintar();
+  }catch(error){
+    mostrarError('estado','');
+    mostrarError('error','No se pudo adjuntar: '+error.message);
+  }finally{entrada.value=''}
 }
 async function enviar(datos){
   try{s=await api(datos);mostrarError('error','')}
