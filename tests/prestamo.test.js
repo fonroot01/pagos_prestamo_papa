@@ -104,7 +104,7 @@ test('GET migrates previously recorded late payments', async () => {
 test('GET moves the first due date to January 2027 if no payments exist', async () => {
   almacen.clear();
   almacen.set('prestamo', JSON.stringify({
-    monto: 14000000,
+    monto: 13800000,
     cuota: 450000,
     inicio: '2026-12-14',
     pagos: {}
@@ -119,7 +119,7 @@ test('GET moves the first due date to January 2027 if no payments exist', async 
 test('GET keeps the old due date when a payment is already recorded', async () => {
   almacen.clear();
   almacen.set('prestamo', JSON.stringify({
-    monto: 14000000,
+    monto: 13800000,
     cuota: 450000,
     inicio: '2026-12-14',
     pagos: { '2026-12-14': today }
@@ -129,6 +129,22 @@ test('GET keeps the old due date when a payment is already recorded', async () =
 
   const response = await request('GET', {}, cookie);
   assert.equal(response.body.prestamo.inicio, '2026-12-14');
+});
+
+test('GET migrates the previous loan amount and keeps the monthly installment', async () => {
+  almacen.clear();
+  almacen.set('prestamo', JSON.stringify({
+    monto: 14000000,
+    cuota: 450000,
+    inicio: '2027-01-14',
+    pagos: {}
+  }));
+  const login = await request('POST', { accion: 'login', usuario: 'admin-test', clave: 'test-password' });
+  const cookie = login.headers['Set-Cookie'].split(';')[0];
+
+  const response = await request('GET', {}, cookie);
+  assert.equal(response.body.prestamo.monto, 13800000);
+  assert.equal(response.body.prestamo.cuota, 450000);
 });
 
 test('ordinary payment updates preserve attached receipt metadata', async () => {

@@ -108,7 +108,7 @@ test('receipt routes enforce login and admin-only modifications', async () => {
     size: 12
   };
   almacen.set('prestamo', JSON.stringify({
-    monto: 14000000,
+    monto: 13800000,
     cuota: 450000,
     inicio: '2027-01-14',
     pagos: { '2027-01-14': '2027-01-14' },
