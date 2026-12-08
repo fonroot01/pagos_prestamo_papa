@@ -1,4 +1,4 @@
-# Seguimiento del préstamo familiar
+# Seguimiento del préstamo
 
 Aplicación para consultar el préstamo y registrar pagos. El supervisor puede ver el progreso; solo el administrador puede editarlo. Las sesiones duran ocho horas y se guardan en una cookie `HttpOnly`.
 
