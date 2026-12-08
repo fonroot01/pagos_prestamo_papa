@@ -3,37 +3,39 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#eef3f1">
-<title>Plata que le debo a mi papá</title>
+<meta name="theme-color" content="#f4f1eb">
+<title>Seguimiento del préstamo familiar</title>
 <style>
-:root{--bg:#eef3f1;--card:#fff;--tx:#12302b;--mu:#536b66;--ac:#08735c;--ln:#cbdad5;--al:#a8321f;--shadow:0 18px 50px #12302b18;color-scheme:light}
+:root{--bg:#f4f1eb;--card:#fffdfa;--tx:#202d42;--mu:#697486;--ac:#2d496f;--gold:#b7833f;--ln:#d9dce3;--al:#a83238;--shadow:0 18px 50px #202d4218;color-scheme:light}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#dcebe5 0,transparent 55%),var(--bg);color:var(--tx);font:16px/1.45 system-ui,sans-serif}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#e2e8f0 0,transparent 56%),var(--bg);color:var(--tx);font:16px/1.45 system-ui,sans-serif}
 main{max-width:38rem;margin:auto;padding:28px 18px 48px}
 h1{font-size:1.15rem;margin:0}
 p{color:var(--mu)}
 .login-view{min-height:calc(100vh - 76px);display:grid;place-items:center}
 .login-view[hidden]{display:none}
 .card{width:min(100%,25rem);padding:30px;border:1px solid var(--ln);border-radius:24px;background:var(--card);box-shadow:var(--shadow)}
-.login-mark{display:grid;place-items:center;width:58px;height:58px;margin:0 auto 16px;border-radius:50%;background:#e2f2ec;color:var(--ac);font-size:1.7rem}
+.login-mark{display:grid;place-items:center;width:58px;height:58px;margin:0 auto 16px;border-radius:50%;background:#f3e8d5;color:#8f652e;font-size:1.7rem}
 .login-view h1,.login-view p{text-align:center}
 .login-view h1{font-size:1.35rem}
 .login-view p{margin:8px 0 22px}
 label{display:block;font-weight:600}
 input,button{width:100%;font:inherit;padding:11px 12px;margin:5px 0 14px;border:1px solid var(--ln);border-radius:10px}
-input:focus{outline:2px solid #08735c55;border-color:var(--ac)}
-button{border:0;background:var(--ac);color:#fff;font-weight:700;cursor:pointer}
+input:focus{outline:2px solid #2d496f44;border-color:var(--ac)}
+button{border:0;background:linear-gradient(135deg,#2d496f,#405f89);color:#fff;font-weight:700;cursor:pointer}
+button:hover{filter:brightness(.94)}
+button:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 button:disabled{opacity:.6;cursor:wait}
 .error{min-height:1.5em;color:var(--al);margin:0}
 .topbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:24px}
 .profile{display:flex;align-items:center;gap:10px;min-width:0}
-.avatar{width:52px;height:52px;border-radius:50%;object-fit:cover;border:3px solid white;box-shadow:0 2px 10px #12302b25}
+.avatar{width:52px;height:52px;border-radius:50%;object-fit:cover;border:3px solid white;box-shadow:0 2px 10px #202d4225}
 .profile-copy{min-width:0}
 .profile-copy strong,.profile-copy small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .profile-copy small{color:var(--mu)}
 .logout{width:auto;margin:0;padding:8px 12px;background:transparent;color:var(--tx);border:1px solid var(--ln)}
 #saldo{font-size:clamp(2.4rem,12vw,3.6rem);font-weight:700}
-progress{width:100%;height:18px;accent-color:var(--ac)}
+progress{width:100%;height:18px;accent-color:var(--gold)}
 ul{list-style:none;padding:0}
 li{padding:12px 0;border-bottom:1px solid var(--ln)}
 li div{display:flex;gap:10px;align-items:center}
@@ -43,15 +45,15 @@ small{color:var(--mu)}
 input[type=checkbox]{width:22px;height:22px;margin:0;accent-color:var(--ac)}
 details{margin-top:24px;padding-top:16px;border-top:1px solid var(--ln)}
 details label{font-weight:400}
-@media(prefers-color-scheme:dark){:root{--bg:#0e1f1c;--card:#142824;--tx:#e4f1ed;--mu:#9bb5af;--ac:#55d6b0;--ln:#2b4a43;--al:#ff9a86;--shadow:0 18px 50px #0005;color-scheme:dark}.login-mark{background:#1b3c34}.logout{color:var(--tx)}}
+@media(prefers-color-scheme:dark){:root{--bg:#111927;--card:#1a2536;--tx:#e8edf5;--mu:#a9b4c5;--ac:#a9c1e3;--gold:#e0b66f;--ln:#344258;--al:#ff9a9f;--shadow:0 18px 50px #0005;color-scheme:dark}.login-mark{background:#3d3426;color:#f0cb83}.logout{color:var(--tx)}}
 </style>
 </head>
 <body>
 <main>
   <section id="login-view" class="login-view">
     <div class="card">
-      <div class="login-mark" aria-hidden="true">⌂</div>
-      <h1>Plata que le debo a mi papá</h1>
+      <div class="login-mark" aria-hidden="true">$</div>
+      <h1>Seguimiento del préstamo familiar</h1>
       <p>Inicia sesión para consultar el estado de los pagos.</p>
       <form id="login-form">
         <label for="usuario">Nombre de usuario</label>
@@ -71,7 +73,7 @@ details label{font-weight:400}
       </div>
       <button id="salir" class="logout" type="button">Salir</button>
     </header>
-    <h1>Plata que le debo a mi papá</h1>
+    <h1>Seguimiento del préstamo familiar</h1>
     <div id="saldo">…</div>
     <progress id="barra" max="1" value="0" aria-label="Parte pagada"></progress>
     <p id="resumen"></p><p id="mora" class="al"></p><p id="error" class="al" role="alert"></p>
