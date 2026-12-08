@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#eef3f1">
+<title>Plata que le debo a mi papá</title>
+<style>
+:root{--bg:#eef3f1;--card:#fff;--tx:#12302b;--mu:#536b66;--ac:#08735c;--ln:#cbdad5;--al:#a8321f;--shadow:0 18px 50px #12302b18;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#dcebe5 0,transparent 55%),var(--bg);color:var(--tx);font:16px/1.45 system-ui,sans-serif}
+main{max-width:38rem;margin:auto;padding:28px 18px 48px}
+h1{font-size:1.15rem;margin:0}
+p{color:var(--mu)}
+.login-view{min-height:calc(100vh - 76px);display:grid;place-items:center}
+.card{width:min(100%,25rem);padding:30px;border:1px solid var(--ln);border-radius:24px;background:var(--card);box-shadow:var(--shadow)}
+.login-mark{display:grid;place-items:center;width:58px;height:58px;margin:0 auto 16px;border-radius:50%;background:#e2f2ec;color:var(--ac);font-size:1.7rem}
+.login-view h1,.login-view p{text-align:center}
+.login-view h1{font-size:1.35rem}
+.login-view p{margin:8px 0 22px}
+label{display:block;font-weight:600}
+input,button{width:100%;font:inherit;padding:11px 12px;margin:5px 0 14px;border:1px solid var(--ln);border-radius:10px}
+input:focus{outline:2px solid #08735c55;border-color:var(--ac)}
+button{border:0;background:var(--ac);color:#fff;font-weight:700;cursor:pointer}
+button:disabled{opacity:.6;cursor:wait}
+.error{min-height:1.5em;color:var(--al);margin:0}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:24px}
+.profile{display:flex;align-items:center;gap:10px;min-width:0}
+.avatar{width:52px;height:52px;border-radius:50%;object-fit:cover;border:3px solid white;box-shadow:0 2px 10px #12302b25}
+.profile-copy{min-width:0}
+.profile-copy strong,.profile-copy small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.profile-copy small{color:var(--mu)}
+.logout{width:auto;margin:0;padding:8px 12px;background:transparent;color:var(--tx);border:1px solid var(--ln)}
+#saldo{font-size:clamp(2.4rem,12vw,3.6rem);font-weight:700}
+progress{width:100%;height:18px;accent-color:var(--ac)}
+ul{list-style:none;padding:0}
+li{padding:12px 0;border-bottom:1px solid var(--ln)}
+li div{display:flex;gap:10px;align-items:center}
+li b{margin-left:auto}
+small{color:var(--mu)}
+.al{color:var(--al)}
+input[type=checkbox]{width:22px;height:22px;margin:0;accent-color:var(--ac)}
+details{margin-top:24px;padding-top:16px;border-top:1px solid var(--ln)}
+details label{font-weight:400}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1f1c;--card:#142824;--tx:#e4f1ed;--mu:#9bb5af;--ac:#55d6b0;--ln:#2b4a43;--al:#ff9a86;--shadow:0 18px 50px #0005;color-scheme:dark}.login-mark{background:#1b3c34}.logout{color:var(--tx)}}
+</style>
+</head>
+<body>
+<main>
+  <section id="login-view" class="login-view">
+    <div class="card">
+      <div class="login-mark" aria-hidden="true">⌂</div>
+      <h1>Plata que le debo a mi papá</h1>
+      <p>Inicia sesión para consultar el estado de los pagos.</p>
+      <form id="login-form">
+        <label for="usuario">Nombre de usuario</label>
+        <input id="usuario" name="usuario" autocomplete="username" required>
+        <label for="clave">Contraseña</label>
+        <input id="clave" name="clave" type="password" autocomplete="current-password" required>
+        <button id="entrar" type="submit">Iniciar sesión</button>
+      </form>
+      <p id="login-error" class="error" role="alert"></p>
+    </div>
+  </section>
+  <section id="app" hidden>
+    <header class="topbar">
+      <div class="profile">
+        <img id="avatar" class="avatar" alt="">
+        <div class="profile-copy"><strong id="quien"></strong><small id="rol"></small></div>
+      </div>
+      <button id="salir" class="logout" type="button">Salir</button>
+    </header>
+    <h1>Plata que le debo a mi papá</h1>
+    <div id="saldo">…</div>
+    <progress id="barra" max="1" value="0" aria-label="Parte pagada"></progress>
+    <p id="resumen"></p><p id="mora" class="al"></p><p id="error" class="al" role="alert"></p>
+    <ul id="lista"></ul>
+    <details id="panel" hidden>
+      <summary>Administrar préstamo</summary>
+      <label>Monto inicial <input id="monto" type="number" min="1"></label>
+      <label>Cuota mensual <input id="cuota" type="number" min="1"></label>
+      <label>Primera cuota <input id="inicio" type="date"></label>
+      <button id="guardar" type="button">Guardar cambios</button>
+    </details>
+  </section>
+</main>
+<script>
+const $=id=>document.getElementById(id), MORA=5000;
+let s, usuarioActivo=null;
+const cop=n=>'$'+n.toLocaleString('es-CO');
+const hoy=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Bogota',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+const fecha=i=>{const [a,m,d]=s.inicio.split('-').map(Number);
+  return new Date(Date.UTC(a,m-1+i,Math.min(d,new Date(Date.UTC(a,m+i,0)).getUTCDate()))).toISOString().slice(0,10)};
+const texto=f=>new Date(f).toLocaleDateString('es-CO',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
+
+function mostrarError(elemento,mensaje){$(elemento).textContent=mensaje}
+async function api(body){
+  const r=await fetch('/api/prestamo',body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:undefined);
+  const j=await r.json();
+  if(!r.ok){const error=new Error(j.error||'No se pudo completar la solicitud');error.status=r.status;throw error}
+  return j;
+}
+function llenar(){for(const k of ['monto','cuota','inicio'])$(k).value=s[k]}
+function mostrarAplicacion(perfil,datos){
+  usuarioActivo=perfil;s=datos;
+  $('login-view').hidden=true;$('app').hidden=false;
+  $('quien').textContent=perfil.username;
+  $('rol').textContent=perfil.role==='admin'?'Administrador':'Supervisión de pagos';
+  $('avatar').src=perfil.role==='admin'?'/img/alfonso.jpg':'/img/papa.jpg';
+  $('avatar').alt='Foto de perfil de '+perfil.username;
+  $('panel').hidden=perfil.role!=='admin';
+  llenar();pintar();
+}
+function pintar(){
+  let porAsignar=s.monto, abonado=0, meses=0, moraDebe=0, moraPagada=0;
+  const h=hoy(); $('lista').innerHTML='';
+  for(let i=0;porAsignar>0&&i<600;i++){
+    const f=fecha(i), valor=Math.min(s.cuota,porAsignar), llego=f<=h;
+    porAsignar-=valor;
+    const atraso=f in s.atrasos, pagoEl=s.atrasos[f];
+    const pagada=llego&&(!atraso||!!pagoEl);
+    const dias=atraso&&llego?Math.max(0,Math.round((Date.parse(pagoEl||h)-Date.parse(f))/864e5)):0;
+    const mora=dias*MORA;
+    if(pagada){abonado+=valor;meses++;moraPagada+=mora}else moraDebe+=mora;
+    const li=document.createElement('li');
+    li.innerHTML=`<div><input type="checkbox" aria-label="Pagada" ${pagada?'checked':''} ${usuarioActivo.role==='admin'&&llego?'':'disabled'}><span>${texto(f)}</span><b>${cop(valor)}</b></div>`+
+      (dias?`<small class="al">${dias} días de atraso, mora ${cop(mora)}${pagada?' (pagada)':''}</small>`:'');
+    li.querySelector('input').onchange=e=>{
+      const a={...s.atrasos};
+      if(!e.target.checked)a[f]=null;
+      else{
+        const p=prompt('¿Qué día se pagó? (AAAA-MM-DD)',h);
+        if(!p||!/^\d{4}-\d{2}-\d{2}$/.test(p)||isNaN(Date.parse(p))||p>h)return pintar();
+        if(p<=f)delete a[f];else a[f]=p;
+      }
+      enviar({...s,atrasos:a});
+    };
+    $('lista').append(li);
+  }
+  $('saldo').textContent=cop(s.monto-abonado);
+  $('barra').value=abonado/s.monto;
+  $('resumen').textContent=`Llevo ${meses} ${meses===1?'mes':'meses'} pagados: ${cop(abonado)} de ${cop(s.monto)}. Pago los ${+s.inicio.slice(8)} de cada mes.`;
+  $('mora').textContent=(moraDebe?`Mora pendiente: ${cop(moraDebe)}. Total que debo: ${cop(s.monto-abonado+moraDebe)}. `:'')+(moraPagada?`Mora ya pagada: ${cop(moraPagada)}.`:'');
+}
+async function enviar(datos){
+  try{s=await api(datos);mostrarError('error','')}
+  catch(e){
+    if(e.status===401){await cargar();return}
+    mostrarError('error','No se guardó: '+e.message)
+  }
+  llenar();pintar();
+}
+async function cargar(){
+  try{
+    const respuesta=await api();
+    mostrarAplicacion(respuesta.user,respuesta.prestamo);
+  }catch(e){
+    if(e.status===401){
+      if(usuarioActivo){
+        usuarioActivo=null;s=null;$('app').hidden=true;$('login-view').hidden=false;
+        mostrarError('login-error','Tu sesión venció. Inicia sesión de nuevo.');
+      }
+      return;
+    }
+    mostrarError(usuarioActivo?'error':'login-error','No se pudieron cargar los datos. Intenta de nuevo.');
+  }
+}
+$('login-form').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const boton=$('entrar');boton.disabled=true;mostrarError('login-error','');
+  try{
+    await api({accion:'login',usuario:$('usuario').value.trim(),clave:$('clave').value});
+    $('clave').value='';
+    await cargar();
+  }catch(error){mostrarError('login-error',error.message)}
+  finally{boton.disabled=false}
+});
+$('salir').onclick=async()=>{
+  try{await api({accion:'logout'})}
+  catch(e){mostrarError('error','No se pudo cerrar la sesión. Intenta de nuevo.');return}
+  usuarioActivo=null;s=null;$('app').hidden=true;$('login-view').hidden=false;$('usuario').value='';$('clave').value='';mostrarError('login-error','');
+};
+$('guardar').onclick=()=>enviar({...s,monto:+$('monto').value,cuota:+$('cuota').value,inicio:$('inicio').value,atrasos:$('inicio').value===s.inicio?s.atrasos:{}});
+cargar();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&usuarioActivo)cargar()});
+</script>
+</body>
+</html>

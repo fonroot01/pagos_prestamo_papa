@@ -1,0 +1,33 @@
+# Plata que le debo a mi papá
+
+Aplicación para consultar el préstamo y registrar pagos. El supervisor puede ver el progreso; solo el administrador puede editarlo. Las sesiones duran ocho horas y se guardan en una cookie `HttpOnly`.
+
+## Desplegar en Vercel
+
+1. Sube esta carpeta a un repositorio privado en GitHub o importa el proyecto con Vercel CLI.
+2. En Vercel, crea un proyecto e importa el repositorio. Usa el framework **Other**.
+3. En **Storage > Marketplace**, conecta una base de datos Upstash Redis al proyecto.
+4. En **Settings > Environment Variables**, agrega las variables de autenticación:
+   - `ADMIN_USER`: nombre de usuario del administrador (por ejemplo, `admin`).
+   - `ADMIN_PASSWORD`: contraseña nueva, larga y única para el administrador.
+   - `SUPERVISOR_USER`: nombre de usuario del supervisor (por ejemplo, `almoscor`).
+   - `SUPERVISOR_PASSWORD`: contraseña del supervisor. Si la compartiste en un chat, cámbiala por una nueva antes de publicar.
+   - `SESSION_SECRET`: secreto aleatorio de al menos 32 caracteres.
+5. Si Vercel no agregó automáticamente las credenciales de Upstash, configura `KV_REST_API_URL` y `KV_REST_API_TOKEN` usando los valores privados de Upstash. No los publiques ni los incluyas en el código.
+6. Selecciona los entornos **Production**, **Preview** y **Development** según corresponda y vuelve a desplegar.
+
+Para generar un secreto de sesión desde PowerShell:
+
+```powershell
+$bytes = New-Object byte[] 32
+[Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+[Convert]::ToBase64String($bytes)
+```
+
+La aplicación no incluye contraseñas predeterminadas. Sin las variables de autenticación y la conexión a Redis, el acceso y el guardado no funcionarán.
+
+## Reglas de pago
+
+- Cada cuota se marca pagada automáticamente al llegar su fecha.
+- El administrador puede desmarcar una cuota atrasada. Al marcarla de nuevo, escribe el día real del pago.
+- La mora es de $5.000 por día de atraso.
