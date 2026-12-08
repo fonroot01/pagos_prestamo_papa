@@ -1,4 +1,4 @@
-import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, scryptSync, timingSafeEqual } from 'node:crypto';
 
 const URL_DB = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || process.env.UPSTASH_REDIS_REST_KV_REST_API_URL;
 const TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || process.env.UPSTASH_REDIS_REST_KV_REST_API_TOKEN;
@@ -25,16 +25,40 @@ function secureEquals(left, right) {
   return timingSafeEqual(a, b);
 }
 
+function parsePasswordHash(encodedHash) {
+  if (typeof encodedHash !== 'string') return null;
+  const [algorithm, saltValue, hashValue, extra] = encodedHash.split('$');
+  if (algorithm !== 'scrypt' || !saltValue || !hashValue || extra !== undefined) return null;
+  if (!/^[A-Za-z0-9_-]+$/.test(saltValue) || !/^[A-Za-z0-9_-]+$/.test(hashValue)) return null;
+  const salt = Buffer.from(saltValue, 'base64url');
+  const hash = Buffer.from(hashValue, 'base64url');
+  if (salt.length !== 16 || hash.length !== 64 ||
+      salt.toString('base64url') !== saltValue || hash.toString('base64url') !== hashValue) return null;
+  return { salt, hash };
+}
+
+function verifyPassword(password, encodedHash) {
+  if (typeof password !== 'string' || password.length > 1024) return false;
+  const parsed = parsePasswordHash(encodedHash);
+  if (!parsed) return false;
+  const candidate = scryptSync(password, parsed.salt, parsed.hash.length, { N: 16384, r: 8, p: 1 });
+  return timingSafeEqual(candidate, parsed.hash);
+}
+
 function credentials() {
   const configured = [
     process.env.ADMIN_USER,
-    process.env.ADMIN_PASSWORD,
+    process.env.ADMIN_PASSWORD_HASH,
     process.env.SUPERVISOR_USER,
-    process.env.SUPERVISOR_PASSWORD,
+    process.env.SUPERVISOR_PASSWORD_HASH,
     SESSION_SECRET
   ];
   if (configured.some(value => !value)) {
-    throw new Error('Configura ADMIN_USER, ADMIN_PASSWORD, SUPERVISOR_USER, SUPERVISOR_PASSWORD y SESSION_SECRET en Vercel');
+    throw new Error('Configura ADMIN_USER, ADMIN_PASSWORD_HASH, SUPERVISOR_USER, SUPERVISOR_PASSWORD_HASH y SESSION_SECRET en Vercel');
+  }
+  if (!parsePasswordHash(process.env.ADMIN_PASSWORD_HASH) ||
+      !parsePasswordHash(process.env.SUPERVISOR_PASSWORD_HASH)) {
+    throw new Error('Las contraseñas deben configurarse como hashes scrypt válidos en Vercel');
   }
   if (process.env.ADMIN_USER === process.env.SUPERVISOR_USER) {
     throw new Error('Los nombres de usuario del administrador y del supervisor deben ser distintos');
@@ -96,8 +120,8 @@ export default async function handler(req, res) {
       credentials();
       const username = String(body.usuario || '').trim();
       const password = String(body.clave || '');
-      const isAdmin = secureEquals(username, process.env.ADMIN_USER) && secureEquals(password, process.env.ADMIN_PASSWORD);
-      const isSupervisor = secureEquals(username, process.env.SUPERVISOR_USER) && secureEquals(password, process.env.SUPERVISOR_PASSWORD);
+      const isAdmin = secureEquals(username, process.env.ADMIN_USER) && verifyPassword(password, process.env.ADMIN_PASSWORD_HASH);
+      const isSupervisor = secureEquals(username, process.env.SUPERVISOR_USER) && verifyPassword(password, process.env.SUPERVISOR_PASSWORD_HASH);
       if (!isAdmin && !isSupervisor) return res.status(401).json({ error: 'Usuario o contraseña incorrectos' });
       const user = { username, role: isAdmin ? 'admin' : 'supervisor' };
       setSessionCookie(req, res, crearSesion(username, user.role), SESSION_SECONDS);
@@ -122,7 +146,7 @@ export default async function handler(req, res) {
     return res.status(200).json(nuevo);
   } catch (error) {
     console.error(error);
-    const configurationError = error.message && error.message.startsWith('Configura ');
+    const configurationError = error.message && (error.message.startsWith('Configura ') || error.message.startsWith('Las contraseñas deben configurarse'));
     const distinctUsersError = error.message && error.message.startsWith('Los nombres de usuario');
     const databaseError = error.message && error.message.startsWith('Falta configurar la base de datos');
     if (configurationError || distinctUsersError || databaseError) {

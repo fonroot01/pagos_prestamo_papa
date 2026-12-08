@@ -9,9 +9,9 @@ Aplicación para consultar el préstamo y registrar pagos. El supervisor puede v
 3. En **Storage > Marketplace**, conecta una base de datos Upstash Redis al proyecto.
 4. En **Settings > Environment Variables**, agrega las variables de autenticación:
    - `ADMIN_USER`: nombre de usuario del administrador (por ejemplo, `admin`).
-   - `ADMIN_PASSWORD`: contraseña nueva, larga y única para el administrador.
+   - `ADMIN_PASSWORD_HASH`: hash scrypt de la contraseña del administrador.
    - `SUPERVISOR_USER`: nombre de usuario del supervisor (por ejemplo, `almoscor`).
-   - `SUPERVISOR_PASSWORD`: contraseña del supervisor. Si la compartiste en un chat, cámbiala por una nueva antes de publicar.
+   - `SUPERVISOR_PASSWORD_HASH`: hash scrypt de la contraseña del supervisor.
    - `SESSION_SECRET`: secreto aleatorio de al menos 32 caracteres.
 5. Si Vercel no agregó automáticamente las credenciales de Upstash, configura `KV_REST_API_URL` y `KV_REST_API_TOKEN` usando los valores privados de Upstash. El prefijo personalizado `UPSTASH_REDIS_REST` también es compatible. No publiques los tokens ni los incluyas en el código.
 6. Selecciona los entornos **Production**, **Preview** y **Development** según corresponda y vuelve a desplegar.
@@ -24,7 +24,7 @@ $bytes = New-Object byte[] 32
 [Convert]::ToBase64String($bytes)
 ```
 
-La aplicación no incluye contraseñas predeterminadas. Sin las variables de autenticación y la conexión a Redis, el acceso y el guardado no funcionarán.
+Las contraseñas se validan con scrypt; configura únicamente sus hashes, no las contraseñas en texto claro. Los hashes deben tener el formato `scrypt$<salt-base64url>$<hash-base64url>`, con 16 bytes aleatorios de salt y una salida scrypt de 64 bytes. No pongas contraseñas ni hashes en el repositorio. Sin las variables de autenticación y la conexión a Redis, el acceso y el guardado no funcionarán.
 
 ## Reglas de pago
 
